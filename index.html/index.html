@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ash PDF</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4ff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── Navbar ── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 0 32px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      z-index: 10;
+    }
+    .nav-logo { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.5px; }
+    .nav-logo .ash { color: #e63946; }
+    .nav-logo .pdf { color: #1d3557; }
+    .nav-badge {
+      font-size: 0.72rem;
+      background: #e63946;
+      color: #fff;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      margin-top: 80px;
+      text-align: center;
+      padding: 48px 20px 20px;
+    }
+    .hero h1 { font-size: 2.2rem; font-weight: 800; color: #1d3557; }
+    .hero h1 span { color: #e63946; }
+    .hero p { color: #718096; margin-top: 8px; font-size: 0.95rem; }
+
+    /* ── Tool tabs ── */
+    .tabs {
+      display: flex;
+      gap: 12px;
+      margin: 32px auto 0;
+      justify-content: center;
+      padding: 0 20px;
+    }
+    .tab-btn {
+      padding: 10px 28px;
+      border-radius: 30px;
+      border: 2px solid #e2e8f0;
+      background: #fff;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #4a5568;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: #e63946;
+      border-color: #e63946;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(230,57,70,0.30);
+    }
+    .tab-btn:hover:not(.active) { border-color: #e63946; color: #e63946; }
+
+    /* ── Cards ── */
+    .tool-panel { display: none; }
+    .tool-panel.active { display: block; }
+
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.10);
+      padding: 40px 44px 36px;
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      margin: 28px auto 0;
+    }
+
+    .icon-wrap {
+      width: 68px; height: 68px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+      font-size: 2rem;
+    }
+    .icon-wrap.red { background: linear-gradient(135deg,#e63946,#f4727d); box-shadow: 0 6px 20px rgba(230,57,70,.28); }
+    .icon-wrap.blue { background: linear-gradient(135deg,#1d3557,#457b9d); box-shadow: 0 6px 20px rgba(29,53,87,.28); }
+
+    .card h2 { font-size: 1.5rem; font-weight: 800; color: #1d3557; margin-bottom: 4px; }
+    .card .subtitle { font-size: 0.88rem; color: #718096; margin-bottom: 28px; }
+
+    /* ── Drop zone ── */
+    .drop-zone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 14px;
+      padding: 32px 20px;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+      margin-bottom: 20px;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #e63946;
+      background: #fff5f6;
+    }
+    .drop-zone input {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer;
+      width: 100%; height: 100%;
+    }
+    .drop-icon { font-size: 2.2rem; margin-bottom: 8px; }
+    .drop-label { font-size: 0.92rem; color: #4a5568; font-weight: 500; }
+    .drop-label span { color: #e63946; font-weight: 700; text-decoration: underline; }
+    .drop-hint { font-size: 0.76rem; color: #a0aec0; margin-top: 5px; }
+
+    /* ── File list ── */
+    .file-list { text-align: left; margin-bottom: 18px; }
+    .file-item {
+      display: flex; align-items: center; gap: 10px;
+      background: #f7fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      font-size: 0.86rem; color: #2d3748;
+    }
+    .file-item .file-name { flex:1; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .file-item .file-size { color:#a0aec0; font-size:0.76rem; }
+
+    /* ── Button ── */
+    .convert-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+      transition: transform .15s, box-shadow .15s;
+      display: none;
+    }
+    .convert-btn.red-btn {
+      background: linear-gradient(135deg,#e63946,#c1121f);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(230,57,70,.35);
+    }
+    .convert-btn.blue-btn {
+      background: linear-gradient(135deg,#1d3557,#457b9d);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(29,53,87,.35);
+    }
+    .convert-btn:hover { transform: translateY(-1px); }
+    .convert-btn:active { transform: translateY(0); }
+    .convert-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    /* ── Status ── */
+    .status {
+      margin-top: 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: #38a169;
+      min-height: 20px;
+    }
+    .status.error { color: #e63946; }
+
+    /* ── Output images (PDF→IMG) ── */
+    #outputImages {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #outputImages a {
+      display: block;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      text-decoration: none;
+    }
+    #outputImages img {
+      width: 100%;
+      display: block;
+    }
+    #outputImages .dl-label {
+      background: #1d3557;
+      color: #fff;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px;
+    }
+
+    /* ── Footer ── */
+    footer {
+      margin: 36px 0 24px;
+      font-size: 0.76rem;
+      color: #a0aec0;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <div class="nav-logo"><span class="ash">Ash</span><span class="pdf">PDF</span></div>
+    <span class="nav-badge">Free · No upload</span>
+  </nav>
+
+  <div class="hero">
+    <h1>Your free <span>PDF</span> toolkit</h1>
+    <p>Convert files instantly — everything runs in your browser, nothing is uploaded.</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('jpg2pdf', this)">🖼️ JPG → PDF</button>
+    <button class="tab-btn"       onclick="switchTab('pdf2img', this)">📄 PDF → Image</button>
+  </div>
+
+  <!-- ══════════ PANEL 1: JPG → PDF ══════════ -->
+  <div id="jpg2pdf" class="tool-panel active">
+    <div class="card">
+      <div class="icon-wrap red">🖼️</div>
+      <h2>JPG to PDF</h2>
+      <p class="subtitle">Combine one or more images into a single PDF</p>
+
+      <div class="drop-zone" id="dz1">
+        <input type="file" id="imgInput" accept="image/jpeg,image/png,image/webp" multiple>
+        <div class="drop-icon">📂</div>
+        <div class="drop-label">Drop images here or <span>browse</span></div>
+        <div class="drop-hint">JPG · PNG · WEBP supported</div>
+      </div>
+
+      <div class="file-list" id="imgFileList"></div>
+      <button class="convert-btn red-btn" id="imgConvertBtn">⚡ Convert to PDF</button>
+      <div class="status" id="imgStatus"></div>
+    </div>
+  </div>
+
+  <!-- ══════════ PANEL 2: PDF → Image ══════════ -->
+  <div id="pdf2img" class="tool-panel">
+    <div class="card">
+      <div class="icon-wrap blue">📄</div>
+      <h2>PDF to Image</h2>
+      <p class="subtitle">Export every PDF page as a downloadable JPG</p>
+
+      <div class="drop-zone" id="dz2">
+        <input type="file" id="pdfInput" accept="application/pdf">
+        <div class="drop-icon">📂</div>
+        <div class="drop-label">Drop a PDF here or <span>browse</span></div>
+        <div class="drop-hint">PDF files only</div>
+      </div>
+
+      <div class="file-list" id="pdfFileList"></div>
+      <button class="convert-btn blue-btn" id="pdfConvertBtn">⚡ Convert to Images</button>
+      <div class="status" id="pdfStatus"></div>
+      <div id="outputImages"></div>
+    </div>
+  </div>
+
+  <footer>© 2025 AshPDF · All processing is local — your files never leave your device.</footer>
+
+  <!-- jsPDF for JPG→PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- PDF.js for PDF→Image -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <script>
+    // ── Tab switcher ──────────────────────────────────────────
+    function switchTab(panelId, btn) {
+      document.querySelectorAll('.tool-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(panelId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    // ── Shared drag-over helper ───────────────────────────────
+    function bindDragover(dzId) {
+      const dz = document.getElementById(dzId);
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('dragover');
+        const input = dz.querySelector('input');
+        // trigger change via DataTransfer
+        const dt = e.dataTransfer;
+        handleFiles_img([...dt.files]);
+      });
+    }
+    bindDragover('dz1');
+    bindDragover('dz2');
+
+    // ═══════════════════════════════════════════════════════════
+    // TOOL 1 — JPG → PDF
+    // ═══════════════════════════════════════════════════════════
+    let imgFiles = [];
+
+    document.getElementById('imgInput').addEventListener('change', e => {
+      handleFiles_img([...e.target.files]);
+    });
+
+    document.getElementById('dz1').addEventListener('drop', e => {
+      e.preventDefault();
+      document.getElementById('dz1').classList.remove('dragover');
+      handleFiles_img([...e.dataTransfer.files]);
+    });
+
+    function handleFiles_img(files) {
+      imgFiles = files.filter(f => f.type.startsWith('image/'));
+      if (!imgFiles.length) return;
+      const list = document.getElementById('imgFileList');
+      list.style.display = 'block';
+      list.innerHTML = imgFiles.map(f => `
+        <div class="file-item">
+          <span>🖼️</span>
+          <span class="file-name">${f.name}</span>
+          <span class="file-size">${(f.size/1024).toFixed(0)} KB</span>
+        </div>`).join('');
+      const btn = document.getElementById('imgConvertBtn');
+      btn.style.display = 'block';
+      document.getElementById('imgStatus').textContent = '';
+    }
+
+    document.getElementById('imgConvertBtn').addEventListener('click', async () => {
+      if (!imgFiles.length) return;
+      const btn = document.getElementById('imgConvertBtn');
+      const status = document.getElementById('imgStatus');
+      btn.disabled = true;
+      btn.textContent = '⏳ Converting…';
+      status.textContent = '';
+      status.className = 'status';
+
+      try {
+        const { jsPDF } = window.jspdf;
+        let pdf = null;
+
+        for (let i = 0; i < imgFiles.length; i++) {
+          status.textContent = `Processing ${i+1} of ${imgFiles.length}…`;
+          const img = new Image();
+          img.src = URL.createObjectURL(imgFiles[i]);
+          await img.decode();
+
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          canvas.getContext('2d').drawImage(img, 0, 0);
+
+          if (!pdf) {
+            pdf = new jsPDF({
+              orientation: img.naturalWidth > img.naturalHeight ? 'landscape' : 'portrait',
+              unit: 'px',
+              format: [img.naturalWidth, img.naturalHeight]
+            });
+          } else {
+            pdf.addPage(
+              [img.naturalWidth, img.naturalHeight],
+              img.naturalWidth > img.naturalHeight ? 'landscape' : 'portrait'
+            );
+          }
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG',
+                       0, 0, img.naturalWidth, img.naturalHeight);
+          URL.revokeObjectURL(img.src);
+        }
+
+        pdf.save('AshPDF_output.pdf');
+        status.textContent = `✅ Done! ${imgFiles.length} image${imgFiles.length>1?'s':''} converted.`;
+      } catch(err) {
+        status.textContent = '❌ Error — check console (F12).';
+        status.className = 'status error';
+        console.error(err);
+      }
+      btn.disabled = false;
+      btn.textContent = '⚡ Convert to PDF';
+    });
+
+    // ═══════════════════════════════════════════════════════════
+    // TOOL 2 — PDF → Image  (uses PDF.js)
+    // ═══════════════════════════════════════════════════════════
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    let pdfFile = null;
+
+    document.getElementById('pdfInput').addEventListener('change', e => {
+      handleFile_pdf(e.target.files[0]);
+    });
+
+    document.getElementById('dz2').addEventListener('drop', e => {
+      e.preventDefault();
+      document.getElementById('dz2').classList.remove('dragover');
+      const f = e.dataTransfer.files[0];
+      if (f && f.type === 'application/pdf') handleFile_pdf(f);
+    });
+
+    function handleFile_pdf(file) {
+      if (!file || file.type !== 'application/pdf') return;
+      pdfFile = file;
+      const list = document.getElementById('pdfFileList');
+      list.style.display = 'block';
+      list.innerHTML = `
+        <div class="file-item">
+          <span>📄</span>
+          <span class="file-name">${file.name}</span>
+          <span class="file-size">${(file.size/1024).toFixed(0)} KB</span>
+        </div>`;
+      const btn = document.getElementById('pdfConvertBtn');
+      btn.style.display = 'block';
+      document.getElementById('pdfStatus').textContent = '';
+      document.getElementById('outputImages').innerHTML = '';
+    }
+
+    document.getElementById('pdfConvertBtn').addEventListener('click', async () => {
+      if (!pdfFile) return;
+      const btn    = document.getElementById('pdfConvertBtn');
+      const status = document.getElementById('pdfStatus');
+      const out    = document.getElementById('outputImages');
+      btn.disabled = true;
+      btn.textContent = '⏳ Rendering…';
+      status.textContent = '';
+      status.className = 'status';
+      out.innerHTML = '';
+
+      try {
+        const arrayBuffer = await pdfFile.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const total  = pdfDoc.numPages;
+
+        for (let p = 1; p <= total; p++) {
+          status.textContent = `Rendering page ${p} of ${total}…`;
+          const page     = await pdfDoc.getPage(p);
+          const viewport = page.getViewport({ scale: 2 }); // 2× = high-res
+          const canvas   = document.createElement('canvas');
+          canvas.width   = viewport.width;
+          canvas.height  = viewport.height;
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+
+          const dataUrl  = canvas.toDataURL('image/jpeg', 0.92);
+          const filename = `AshPDF_page_${p}.jpg`;
+
+          // Show preview + download link
+          const wrapper = document.createElement('a');
+          wrapper.href     = dataUrl;
+          wrapper.download = filename;
+          wrapper.innerHTML = `
+            <img src="${dataUrl}" alt="Page ${p}">
+            <div class="dl-label">⬇ Download Page ${p} — ${filename}</div>`;
+          out.appendChild(wrapper);
+        }
+
+        status.textContent = `✅ ${total} page${total>1?'s':''} rendered. Click each to download.`;
+      } catch(err) {
+        status.textContent = '❌ Could not read PDF — check console (F12).';
+        status.className = 'status error';
+        console.error(err);
+      }
+      btn.disabled = false;
+      btn.textContent = '⚡ Convert to Images';
+    });
+  </script>
+</body>
+</html>
