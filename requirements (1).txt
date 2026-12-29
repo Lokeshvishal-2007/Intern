@@ -1,0 +1,109 @@
+import re
+import cv2
+import numpy as np
+import pytesseract
+from pytesseract import Output
+from pdf2image import convert_from_path
+import openpyxl
+
+
+def preprocess_image(pil_image):
+    """Step 1: Clean the scanned image for better OCR accuracy."""
+    img = cv2.cvtColor(np.array(pil_image), cv2.COLOR_RGB2BGR)
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    denoised = cv2.fastNlMeansDenoising(gray, h=10)
+    binary = cv2.adaptiveThreshold(
+        denoised, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 11, 2
+    )
+    return binary
+
+
+def extract_words(image, lang="eng"):
+    """Step 2: Run Tesseract OCR and return words with (x, y, w, h) coordinates."""
+    data = pytesseract.image_to_data(image, lang=lang, output_type=Output.DICT)
+    words = []
+
+    for i in range(len(data["text"])):
+        text = data["text"][i].strip()
+        conf = int(data["conf"][i])
+        if text and conf > 30:
+            words.append({
+                "text": text,
+                "x": data["left"][i],
+                "y": data["top"][i],
+                "w": data["width"][i],
+                "h": data["height"][i],
+            })
+    return words
+
+
+def reconstruct_rows(words, y_tolerance=12, x_gap_threshold=25):
+    """Step 3: Group words into rows (by y) and columns (by x gaps)."""
+    words = sorted(words, key=lambda w: w["y"])
+    rows = []
+
+    for word in words:
+        placed = False
+        for row in rows:
+            if abs(row["y"] - word["y"]) <= y_tolerance:
+                row["items"].append(word)
+                placed = True
+                break
+        if not placed:
+            rows.append({"y": word["y"], "items": [word]})
+
+    table = []
+    for row in rows:
+        items = sorted(row["items"], key=lambda w: w["x"])
+        cells = []
+        current_cell = items[0]["text"]
+        prev_right = items[0]["x"] + items[0]["w"]
+
+        for item in items[1:]:
+            if item["x"] - prev_right < x_gap_threshold:
+                current_cell += " " + item["text"]
+            else:
+                cells.append(current_cell)
+                current_cell = item["text"]
+            prev_right = item["x"] + item["w"]
+
+        cells.append(current_cell)
+        table.append(cells)
+
+    return table
+
+
+def cast_value(val):
+    """Step 4: Convert number/currency strings into native Excel numbers."""
+    clean = val.replace(",", "").replace("$", "").strip()
+    if re.fullmatch(r"-?\d+", clean):
+        return int(clean)
+    if re.fullmatch(r"-?\d+\.\d+", clean):
+        return float(clean)
+    return val
+
+
+def pdf_ocr_to_excel(pdf_path, output_xlsx, lang="eng", one_sheet=False):
+    pages = convert_from_path(pdf_path, dpi=300)
+    wb = openpyxl.Workbook()
+
+    if one_sheet:
+        ws = wb.active
+        ws.title = "All_Pages"
+
+    for page_num, pil_page in enumerate(pages, start=1):
+        cleaned = preprocess_image(pil_page)
+        words = extract_words(cleaned, lang=lang)
+        table = reconstruct_rows(words)
+
+        if not one_sheet:
+            ws = wb.active if page_num == 1 else wb.create_sheet()
+            ws.title = f"Page_{page_num}"
+
+        for row in table:
+            ws.append([cast_value(cell) for cell in row])
+
+        if one_sheet:
+            ws.append([])
+
+    wb.save(output_xlsx)
